@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>Share Scanner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mu:#6b7280;--bd:#e5e7eb;--g:#0a8f4e;--r:#d6322f;--y:#b7791f;--ac:#2456d6;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c25;--tx:#eef0f4;--mu:#98a0b0;--bd:#2a3040;--g:#35c27a;--r:#ff6b68;--y:#e3b04b;--ac:#6c92ff}}
+*{box-sizing:border-box}body{margin:0 auto;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:640px;padding:12px}
+h1{font-size:20px;margin:4px 0}.mu{color:var(--mu);font-size:12px}
+.banner{background:var(--card);border:1px solid var(--y);border-radius:10px;padding:8px 10px;font-size:12px;margin:8px 0}
+.tabs{display:flex;gap:6px;margin:10px 0}.tabs button,.btn{flex:1;padding:9px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font-size:14px}
+.tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.row{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin:6px 0}
+.sym{font-weight:600}.nm{max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;color:#fff}
+.sb{background:var(--g)}.b{background:#4aa56f}.h{background:var(--y)}.a{background:var(--r)}
+input,select{width:100%;padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:14px;margin:4px 0}
+h2{font-size:15px;margin:14px 0 4px}.up{color:var(--g)}.dn{color:var(--r)}
+#modal{display:none;position:fixed;inset:0;background:var(--bg);overflow:auto;padding:12px;z-index:5}
+canvas{width:100%;height:180px;background:var(--card);border:1px solid var(--bd);border-radius:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.cell{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px}
+.cell b{display:block;font-size:16px}li{margin:3px 0}
+</style>
+</head>
+<body>
+<h1>📈 Share Scanner (NSE)</h1>
+<div class="mu" id="src">Load ho raha hai...</div>
+<div class="banner">Ye signals sirf rule-based technical andaza hain, investment advice nahi. Invest karne se pehle SEBI-registered advisor se salah lein.</div>
+<div class="tabs"><button class="on" data-t="home">Home</button><button data-t="scan">Scanner</button></div>
+<div id="home"></div>
+<div id="scan" hidden><input id="q" placeholder="Symbol ya company ka naam"><select id="f"><option value="">Saare signals</option><option>Strong Buy</option><option>Buy</option><option>Hold</option><option>Avoid</option></select><div id="list"></div></div>
+<div id="modal"></div>
+<script>
+const $=s=>document.querySelector(s);let S=[];
+const cls=v=>({"Strong Buy":"sb","Buy":"b","Hold":"h","Avoid":"a"})[v];
+const f2=x=>x==null?"-":Number(x).toFixed(2);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+function row(a){return `<div class="row" data-s="${esc(a.sym)}"><div><div class="sym">${esc(a.sym)}</div><div class="mu nm">${esc(a.name)}</div><div class="mu">₹${f2(a.last)} <span class="${a.chg>=0?"up":"dn"}">${a.chg>=0?"+":""}${f2(a.chg)}%</span></div></div><div style="text-align:right"><span class="badge ${cls(a.ver)}">${a.ver}</span><div class="mu">Score ${a.sc}</div></div></div>`}
+function home(){const hi=S.filter(a=>a.fromHi<=3).sort((a,b)=>a.fromHi-b.fromHi).slice(0,50),lo=S.filter(a=>a.fromLo<=10).sort((a,b)=>a.fromLo-b.fromLo).slice(0,50),top=[...S].sort((a,b)=>b.sc-a.sc).slice(0,10);
+$("#home").innerHTML=`<h2>🟢 52-week High ke paas (${S.filter(a=>a.fromHi<=3).length})</h2>${hi.map(row).join("")||'<div class="mu">Koi nahi</div>'}<h2>🔴 52-week Low ke paas (${S.filter(a=>a.fromLo<=10).length})</h2>${lo.map(row).join("")||'<div class="mu">Koi nahi</div>'}<h2>⭐ Top 10 score</h2>${top.map(row).join("")}`}
+function list(){const q=$("#q").value.trim().toLowerCase(),f=$("#f").value;
+const L=S.filter(a=>(a.sym.toLowerCase().includes(q)||a.name.toLowerCase().includes(q))&&(!f||a.ver===f)).sort((a,b)=>b.sc-a.sc).slice(0,150);
+$("#list").innerHTML=L.map(row).join("")||'<div class="mu">Kuch nahi mila</div>'}
+async function load(){try{const j=await (await fetch("/api/stocks")).json();S=j.stocks;
+let t=j.status==="ready"?"":" • Status: "+j.status+(j.progress?" ("+j.progress+")":"");
+$("#src").textContent=S.length?S.length+" stocks • Data: "+(j.updated?new Date(j.updated).toLocaleString():"-")+t:(j.status==="ready"?"Data nahi mila":"Pehli baar data ban raha hai "+(j.progress||"")+", 10-20 min baad refresh karo");
+home();list();if(j.status!=="ready")setTimeout(load,30000)}catch(e){$("#src").textContent="Server se connect nahi ho paya, thodi der baad refresh karo";setTimeout(load,15000)}}
+async function detail(sym){const M=$("#modal");M.style.display="block";M.innerHTML="Load ho raha hai...";
+const a=await (await fetch("/api/stock/"+encodeURIComponent(sym))).json();
+M.innerHTML=`<button class="btn" id="back" style="width:100%">← Wapas</button><h1>${esc(a.sym)} <span class="badge ${cls(a.ver)}">${a.ver}</span></h1><div class="mu">${esc(a.name)} • ₹${f2(a.last)} • Score ${a.sc}/100</div><canvas id="ch" width="600" height="360"></canvas>
+<div class="grid"><div class="cell">52W High<b>₹${f2(a.hi)}</b></div><div class="cell">52W Low<b>₹${f2(a.lo)}</b></div><div class="cell">High se door<b>${f2(a.fromHi)}%</b></div><div class="cell">Low se upar<b>${f2(a.fromLo)}%</b></div><div class="cell">RSI (14)<b>${f2(a.rsi)}</b></div><div class="cell">MACD<b>${f2(a.mac)}</b></div><div class="cell">50-DMA<b>${f2(a.s50)}</b></div><div class="cell">200-DMA<b>${f2(a.s200)}</b></div></div>
+<h2>Verdict ke karan</h2><ul>${a.why.map(x=>"<li>"+esc(x)+"</li>").join("")}</ul><p class="mu">Guarantee nahi, sirf technical andaza.</p>`;
+$("#back").onclick=()=>M.style.display="none";
+const g=$("#ch").getContext("2d"),c=a.series,mn=Math.min(...c),mx=Math.max(...c);g.strokeStyle=a.chg>=0?"#0a8f4e":"#d6322f";g.lineWidth=3;g.beginPath();
+c.forEach((y,i)=>{const X=i/(c.length-1)*600,Y=340-(y-mn)/(mx-mn||1)*320;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()}
+document.addEventListener("click",e=>{const r=e.target.closest(".row");if(r&&r.dataset.s)detail(r.dataset.s);const t=e.target.closest(".tabs button");if(t){document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b===t));["home","scan"].forEach(k=>$("#"+k).hidden=k!==t.dataset.t)}});
+$("#q").oninput=list;$("#f").onchange=list;load();
+</script>
+</body>
+</html>
