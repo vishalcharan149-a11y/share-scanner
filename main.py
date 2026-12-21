@@ -149,3 +149,10 @@ def one(sym: str):
 @app.get("/")
 def home():
     return FileResponse("index.html")
+
+from fastapi.responses import PlainTextResponse
+
+
+@app.api_route("/ping", methods=["GET", "HEAD"])
+def ping():
+    return PlainTextResponse("ok")
